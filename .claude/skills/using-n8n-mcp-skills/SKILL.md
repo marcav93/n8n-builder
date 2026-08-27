@@ -22,9 +22,12 @@ but breaks in production.
 
 1. **Invoke the relevant skill before any n8n action** — not just before MCP calls.
    Before writing an expression, configuring a node, designing a workflow, wiring a
-   connection, or writing Code, invoke the matching skill. The PreToolUse hooks remind
-   you on the highest-impact tool calls *only when the plugin bundle is installed*; on
-   Claude.ai (plain skill uploads, no hooks) the responsibility is entirely yours.
+   connection, or writing Code, invoke the matching skill. PreToolUse hooks remind you on
+   the highest-impact tool calls, but they exist **only in the Claude Code plugin
+   install**. Everywhere else — Claude.ai skill uploads, and any client that loads this
+   pack as an Agent Plugin (Codex, Cursor, Copilot and the rest) — nothing nudges you and
+   the responsibility is entirely yours. Assume you are un-hooked unless you have seen a
+   hook fire this session.
 2. **Validate AND verify before activating.** Run `validate_workflow` (or
    `n8n_validate_workflow` by id) before you activate, and call `n8n_get_workflow` after
    every create or update to inspect the `connections` object. Validation alone misses
@@ -104,6 +107,20 @@ If you catch yourself thinking any of these, stop and invoke the named skill fir
 Qualified names look like `mcp__<server>__<tool>` (`<server>` is usually `n8n-mcp`). This
 closes the gap where a tool's full description isn't loaded until first use.
 
+**Two tiers, and how to tell which one you have.** The documentation and validation tools
+below work offline and are always present. The `n8n_*` management tools talk to a live n8n
+instance and appear **only once one is connected**. If they are absent, nothing is broken
+and there is nothing to retry — say so plainly and point the user at the right fix for
+their install:
+
+- **Hosted (`https://api.n8n-mcp.com/mcp`)** — sign in through the OAuth prompt the client
+  shows on first use, then connect the n8n instance in the dashboard. No environment
+  variables, and no API key pasted into a config file.
+- **Self-hosted (`npx n8n-mcp`, Docker)** — the server needs `N8N_API_URL` and
+  `N8N_API_KEY` in its environment, exported before the client starts.
+
+`n8n_health_check` confirms a working connection and returns the resolved instance.
+
 **Discovery & docs**
 - `tools_documentation` — meta-docs for every tool; `{topic:"ai_agents_guide", depth:"full"}` for the agent guide.
 - `search_nodes` — find nodes by keyword.
@@ -113,7 +130,8 @@ closes the gap where a tool's full description isn't loaded until first use.
 
 **Build & edit**
 - `n8n_create_workflow` — create from full workflow JSON.
-- `n8n_update_partial_workflow` — incremental diff ops (`{id, operations:[…]}`): addNode, updateNode, patchNodeField, addConnection, activateWorkflow, etc. Preferred for edits.
+- `n8n_update_partial_workflow` — incremental diff ops (`{id, operations:[…]}`): addNode, updateNode, patchNodeField, addConnection, setNodeGroups, activateWorkflow, etc. Preferred for edits.
+- **Canvas groups** (n8n 2.28+) survive your edits without being managed: a grouped node you remove is pruned from its group, and a group n8n can no longer accept is ungrouped so the edit still lands — nodes and connections untouched, every adjustment reported in `details.warnings`. To create or change groups, use the `setNodeGroups` op (full replacement; `[]` ungroups everything). See `n8n-mcp-tools-expert`.
 - `n8n_update_full_workflow` — full replacement.
 - `n8n_autofix_workflow` — auto-fix common issues.
 - `n8n_deploy_template` — deploy a template to the instance.
@@ -130,9 +148,11 @@ closes the gap where a tool's full description isn't loaded until first use.
 **Test & run**
 - `n8n_test_workflow` — runs real nodes (Code, HTTP, DB writes, sends all fire). Ask the user before running when side effects exist.
 - `n8n_executions` — list/inspect executions. **There is no `execute_workflow` tool.**
+- `n8n_evaluations` — evaluation test runs: list runs, aggregated metrics, per-case results (n8n ≥ 2.30), plus `run`/`cancel` to start or stop a run (n8n ≥ 2.32). `run` executes the workflow against its whole dataset — real nodes fire, so ask the user first. A 403 can mean the API key was created before the action's minimum version (re-create it for the testRun scopes), evaluations aren't licensed on the plan, or the key's owner lacks access to the workflow — for `run`/`cancel`, specifically the `workflow:execute` scope.
 
-**Data, credentials, audit**
+**Data, folders, credentials, audit**
 - `n8n_manage_datatable` — Data Table CRUD, filtering, dry-run.
+- `n8n_manage_folders` — workflow folder CRUD with contents counts (n8n ≥ 2.19, registered Community tier and up; `projectId` defaults to `personal`). Place workflows via `parentFolderId` on `n8n_create_workflow` or the `moveToFolder` op (n8n ≥ 2.32). Placement is write-only — verify via a folder's `get` counts, never by reading the workflow. `delete` without `transferToFolderId` moves the folder's workflows to the project root and ARCHIVES them — they still exist, but deactivated (`transferToFolderId: "0"` = transfer to project root without archiving).
 - `n8n_manage_credentials` — credential CRUD + `getSchema` discovery.
 - `n8n_audit_instance` — security audit (hardcoded secrets, unauthenticated webhooks, error-handling gaps).
 
