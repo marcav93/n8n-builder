@@ -63,4 +63,4 @@ Ver sección "Estado de instalación" para lo que falta.
 
 ## Idioma
 
-Responder por defecto en español dentro de este proyecto.
+Responder por defecto en español dentro de este proyecto, usando español de España (vosotros, expresiones peninsulares) en vez de español neutro o latinoamericano.
