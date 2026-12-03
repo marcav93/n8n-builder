@@ -64,3 +64,7 @@ Ver sección "Estado de instalación" para lo que falta.
 ## Idioma
 
 Responder por defecto en español dentro de este proyecto, usando español de España (vosotros, expresiones peninsulares) en vez de español neutro o latinoamericano.
+
+## Documentación de workflows en producción
+
+- [docs/revolut-okta-sync.md](docs/revolut-okta-sync.md): Arquitectura, IDs de workflows, mapeo de campos, reglas de altas/actualizaciones y registro de cambios de la sincronización **Revolut People ↔ Okta** (incluye la reorganización de divisiones/teams de noviembre de 2026).
